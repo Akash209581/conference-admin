@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma/client";
 import { formatCurrency, formatDateTime } from "@/lib/admin-utils";
 import { DollarSign, CreditCard, Clock } from "lucide-react";
 import { StatCard } from "@/components/admin/stat-card";
+import { RefreshDataButton } from "@/components/admin/refresh-data-button";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function RevenuePage({
 
   const payments = await prisma.payment.findMany({
     where: {
+      deletedAt: null,
       registration: conferenceId ? { conferenceId, deletedAt: null } : { deletedAt: null }
     },
     include: {
@@ -43,7 +45,9 @@ export default async function RevenuePage({
   });
 
   const paidPayments = payments.filter((p) => p.status === "PAID");
-  const pendingPayments = payments.filter((p) => p.status === "PENDING");
+  const pendingPayments = payments.filter((p) =>
+    ["PENDING", "APPROVED", "PROCESSING"].includes(p.status)
+  );
   const totalRevenueCents = paidPayments.reduce((acc, p) => acc + p.amountCents, 0);
   const pendingRevenueCents = pendingPayments.reduce((acc, p) => acc + p.amountCents, 0);
 
@@ -63,16 +67,19 @@ export default async function RevenuePage({
 
   return (
     <div className="space-y-8">
-      <div>
-        <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wider mb-1">
-          <DollarSign className="w-4 h-4" />
-          <span>Financial Analytics</span>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wider mb-1">
+            <DollarSign className="w-4 h-4" />
+            <span>Financial Analytics</span>
+          </div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Revenue & Payments</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Monitor ticket sales, gross revenue, transaction records, and package distributions for{" "}
+            <span className="text-slate-900 font-semibold">{conference?.name}</span>.
+          </p>
         </div>
-        <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Revenue & Payments</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Monitor ticket sales, gross revenue, transaction records, and package distributions for{" "}
-          <span className="text-slate-900 font-semibold">{conference?.name}</span>.
-        </p>
+        <RefreshDataButton />
       </div>
 
       {/* KPI Cards */}
@@ -87,7 +94,7 @@ export default async function RevenuePage({
         <StatCard
           title="Pending Payments"
           value={formatCurrency(pendingRevenueCents)}
-          subtitle={`${pendingPayments.length} transactions pending`}
+          subtitle={`${pendingPayments.length} awaiting approval or capture`}
           icon={Clock}
           variant="amber"
         />

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma/client";
 import { RegistrationsTable, type FormattedAttendee } from "@/components/admin/registrations-table";
+import { formatCurrency } from "@/lib/admin-utils";
 import { Users } from "lucide-react";
 import fs from "fs";
 import path from "path";
@@ -15,6 +16,7 @@ export default async function RegistrationsPage({
 
   let conference: any = null;
   let dbRegistrations: any[] = [];
+  let databaseWarning: string | null = null;
 
   try {
     conference = await prisma.conference.findFirst({
@@ -33,6 +35,11 @@ export default async function RegistrationsPage({
                   }
                 }
               }
+            },
+            payments: {
+              where: { deletedAt: null },
+              orderBy: { createdAt: "desc" },
+              take: 1
             }
           },
           orderBy: { createdAt: "desc" }
@@ -44,7 +51,8 @@ export default async function RegistrationsPage({
       dbRegistrations = conference.registrations;
     }
   } catch (err) {
-    console.warn("DB offline or connection issue in RegistrationsPage:", err);
+    console.error("Unable to load registrations from the database:", err);
+    databaseWarning = "Live registration and payment data could not be loaded. Backup records below may be out of date.";
   }
 
   // Fallback / backup registrations from disk
@@ -88,6 +96,7 @@ export default async function RegistrationsPage({
     const regAmount = Math.round(priceCents / 100);
     const currencyAndRegAmount = formatAmt(priceCents, currency);
     const address = (r as any).billingAddress || (r as any).address || "N/A";
+    const latestPayment = r.payments?.[0];
     const title =
       r.registrationPackage?.name ||
       prof?.title ||
@@ -108,6 +117,12 @@ export default async function RegistrationsPage({
       address,
       status: r.status || "CONFIRMED",
       attendanceMode: r.registrationPackage?.attendanceMode || "ONSITE",
+      paymentStatus: latestPayment?.status || "NOT_STARTED",
+      paymentAmount: latestPayment
+        ? formatCurrency(latestPayment.amountCents, latestPayment.currency)
+        : "—",
+      paymentReference: latestPayment?.paypalCaptureId || latestPayment?.providerRef || "—",
+      paymentPaidAt: latestPayment?.paidAt?.toISOString() || "",
       createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString()
     });
   }
@@ -146,6 +161,10 @@ export default async function RegistrationsPage({
         address,
         status: b.status || "CONFIRMED",
         attendanceMode: b.attendanceMode || "ONSITE",
+        paymentStatus: b.paymentStatus || "UNKNOWN",
+        paymentAmount: "—",
+        paymentReference: "—",
+        paymentPaidAt: "",
         createdAt: b.createdAt || b.submittedAt || new Date().toISOString()
       });
     }
@@ -162,6 +181,11 @@ export default async function RegistrationsPage({
   return (
     <div className="space-y-6">
       <div>
+        {databaseWarning && (
+          <p role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {databaseWarning}
+          </p>
+        )}
         <div className="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-1">
           <Users className="w-4 h-4" />
           <span>Delegate Attendee Management</span>

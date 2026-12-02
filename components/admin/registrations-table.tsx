@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/components/ui/toast";
+import { RefreshDataButton } from "@/components/admin/refresh-data-button";
 import {
   Search,
   Download,
@@ -38,6 +39,10 @@ export interface FormattedAttendee {
   address: string;
   status: string;
   attendanceMode: string;
+  paymentStatus: string;
+  paymentAmount: string;
+  paymentReference: string;
+  paymentPaidAt: string;
   createdAt: string;
 }
 
@@ -54,6 +59,13 @@ export function RegistrationsTable({ registrations: initialData, conferenceSlug 
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [currencyFilter, setCurrencyFilter] = useState("ALL");
   const [viewingAttendee, setViewingAttendee] = useState<FormattedAttendee | null>(null);
+
+  useEffect(() => {
+    setRegistrations(initialData);
+    setViewingAttendee((current) =>
+      current ? initialData.find((item) => item.id === current.id) || null : null
+    );
+  }, [initialData]);
 
   // Distinct currencies
   const availableCurrencies = Array.from(new Set(registrations.map((r) => r.currency))).filter(Boolean);
@@ -131,6 +143,12 @@ Registration Fee: ${attendee.currencyAndRegAmount} (${attendee.currency} ${atten
 Billing / Participant Address:
 ${attendee.address}
 
+PAYMENT:
+Status: ${attendee.paymentStatus.replaceAll("_", " ")}
+Amount: ${attendee.paymentAmount}
+Reference: ${attendee.paymentReference}
+Paid At: ${attendee.paymentPaidAt ? new Date(attendee.paymentPaidAt).toLocaleString() : "N/A"}
+
 EVENT PARTICIPATION:
 Conference: International Conference on Global Innovation & Technology (ICGIT 2026)
 Location: Dubai World Trade Centre, Dubai, United Arab Emirates
@@ -156,8 +174,7 @@ Present this digital or printed pass at the conference registration secretariat.
   };
 
   /**
-   * Generates and downloads a CSV formatted strictly with the requested headers:
-   * S.No, Name, Email, Number, Institution, Country, Title, Currency and Reg Amount, Address
+   * Generates and downloads attendee and payment details as CSV.
    */
   const exportCSV = (items: FormattedAttendee[], filename: string) => {
     const headers = [
@@ -169,7 +186,11 @@ Present this digital or printed pass at the conference registration secretariat.
       "Country",
       "Title",
       "Currency and Reg Amount",
-      "Address"
+      "Address",
+      "Payment Status",
+      "Payment Amount",
+      "Payment Reference",
+      "Paid At"
     ];
 
     const rows = items.map((r, idx) => [
@@ -181,7 +202,11 @@ Present this digital or printed pass at the conference registration secretariat.
       `"${(r.country || "").replace(/"/g, '""')}"`,
       `"${(r.title || "").replace(/"/g, '""')}"`,
       `"${(r.currencyAndRegAmount || "").replace(/"/g, '""')}"`,
-      `"${(r.address || "").replace(/"/g, '""')}"`
+      `"${(r.address || "").replace(/"/g, '""')}"`,
+      `"${(r.paymentStatus || "").replace(/"/g, '""')}"`,
+      `"${(r.paymentAmount || "").replace(/"/g, '""')}"`,
+      `"${(r.paymentReference || "").replace(/"/g, '""')}"`,
+      `"${(r.paymentPaidAt || "").replace(/"/g, '""')}"`
     ]);
 
     const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((row) => row.join(","))].join("\r\n");
@@ -231,6 +256,7 @@ Present this digital or printed pass at the conference registration secretariat.
 
         {/* Filter Dropdowns and Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <RefreshDataButton />
           {/* Currency Filter */}
           <select
             value={currencyFilter}
@@ -360,6 +386,7 @@ Present this digital or printed pass at the conference registration secretariat.
                 <th className="px-4 py-3.5 min-w-[120px]">Country</th>
                 <th className="px-5 py-3.5 min-w-[170px]">Title</th>
                 <th className="px-4 py-3.5 min-w-[150px] bg-indigo-50/50">Currency &amp; Reg Amount</th>
+                <th className="px-4 py-3.5 min-w-[170px]">Payment</th>
                 <th className="px-5 py-3.5 min-w-[200px]">Address</th>
                 <th className="px-4 py-3.5 min-w-[130px] text-center bg-slate-50">Pass Download</th>
                 <th className="px-4 py-3.5 min-w-[100px] text-right">Status</th>
@@ -458,6 +485,26 @@ Present this digital or printed pass at the conference registration secretariat.
                         </div>
                       </td>
 
+                      {/* Latest payment status */}
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                            attendee.paymentStatus === "PAID"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                              : ["FAILED", "CANCELLED", "REFUNDED", "REVERSED"].includes(attendee.paymentStatus)
+                              ? "bg-rose-50 text-rose-700 border-rose-300"
+                              : attendee.paymentStatus === "NOT_STARTED" || attendee.paymentStatus === "UNKNOWN"
+                              ? "bg-slate-100 text-slate-600 border-slate-200"
+                              : "bg-amber-50 text-amber-700 border-amber-300"
+                          }`}
+                        >
+                          {attendee.paymentStatus.replaceAll("_", " ")}
+                        </span>
+                        {attendee.paymentAmount !== "—" && (
+                          <small className="block mt-1 text-slate-500">{attendee.paymentAmount}</small>
+                        )}
+                      </td>
+
                       {/* Address */}
                       <td className="px-5 py-3.5 text-slate-600">
                         <span className="line-clamp-2 text-[11px]" title={attendee.address}>
@@ -497,7 +544,7 @@ Present this digital or printed pass at the conference registration secretariat.
                 })
               ) : (
                 <tr>
-                  <td colSpan={12} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={13} className="px-6 py-12 text-center text-slate-500">
                     <Users className="size-8 mx-auto text-slate-400 mb-2 opacity-50" />
                     <p className="font-semibold text-slate-700 text-sm">No attendee records found</p>
                     <p className="text-xs text-slate-400 mt-1">
@@ -519,7 +566,7 @@ Present this digital or printed pass at the conference registration secretariat.
           </div>
           <div className="flex items-center gap-3">
             <span>
-              Format: <code>sno, name, email, number, institution, country, Title, currency and reg amount, address</code>
+            Includes attendee, registration, and payment details
             </span>
           </div>
         </div>
@@ -570,6 +617,26 @@ Present this digital or printed pass at the conference registration secretariat.
                   {viewingAttendee.currencyAndRegAmount} ({viewingAttendee.currency} {viewingAttendee.regAmount})
                 </p>
               </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Payment Status</span>
+                <p className="text-slate-800 mt-0.5">{viewingAttendee.paymentStatus.replaceAll("_", " ")}</p>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400">Payment Amount</span>
+                <p className="text-slate-800 mt-0.5">{viewingAttendee.paymentAmount}</p>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="text-[10px] uppercase font-bold text-slate-400">Payment Reference</span>
+                <p className="font-mono text-slate-800 mt-0.5">{viewingAttendee.paymentReference}</p>
+              </div>
+              {viewingAttendee.paymentPaidAt && (
+                <div className="sm:col-span-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-400">Paid At</span>
+                  <p className="text-slate-800 mt-0.5">
+                    {new Date(viewingAttendee.paymentPaidAt).toLocaleString()}
+                  </p>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Billing / Participant Address</span>
                 <p className="text-slate-800 mt-0.5 whitespace-pre-wrap">{viewingAttendee.address}</p>
