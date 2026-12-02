@@ -10,7 +10,6 @@ import {
   Mail,
   Building2,
   MapPin,
-  Phone,
   User,
   CheckSquare,
   Square,
@@ -134,7 +133,6 @@ DELEGATE INFORMATION:
 Name: ${attendee.name}
 Title / Role: ${attendee.title}
 Email: ${attendee.email}
-Phone Number: ${attendee.number}
 Institution / Organization: ${attendee.institution}
 Country: ${attendee.country}
 
@@ -181,7 +179,6 @@ Present this digital or printed pass at the conference registration secretariat.
       "S.No",
       "Name",
       "Email",
-      "Number",
       "Institution",
       "Country",
       "Title",
@@ -197,7 +194,6 @@ Present this digital or printed pass at the conference registration secretariat.
       `"${idx + 1}"`,
       `"${(r.name || "").replace(/"/g, '""')}"`,
       `"${(r.email || "").replace(/"/g, '""')}"`,
-      `"${(r.number || "").replace(/"/g, '""')}"`,
       `"${(r.institution || "").replace(/"/g, '""')}"`,
       `"${(r.country || "").replace(/"/g, '""')}"`,
       `"${(r.title || "").replace(/"/g, '""')}"`,
@@ -247,7 +243,7 @@ Present this digital or printed pass at the conference registration secretariat.
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search attendees by name, email, number, institution, country, title, address..."
+            placeholder="Search attendees by name, email, institution, country, title, address..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 transition-all"
@@ -381,7 +377,6 @@ Present this digital or printed pass at the conference registration secretariat.
                 <th className="px-3 py-3.5 w-14 text-center">S.No</th>
                 <th className="px-4 py-3.5 min-w-[150px]">Name</th>
                 <th className="px-4 py-3.5 min-w-[170px]">Email</th>
-                <th className="px-4 py-3.5 min-w-[130px]">Number</th>
                 <th className="px-4 py-3.5 min-w-[170px]">Institution</th>
                 <th className="px-4 py-3.5 min-w-[120px]">Country</th>
                 <th className="px-5 py-3.5 min-w-[170px]">Title</th>
@@ -444,14 +439,6 @@ Present this digital or printed pass at the conference registration secretariat.
                           <Mail className="size-3 text-slate-400 shrink-0" />
                           <span className="truncate max-w-[160px]">{attendee.email}</span>
                         </a>
-                      </td>
-
-                      {/* Number */}
-                      <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
-                        <div className="flex items-center gap-1">
-                          <Phone className="size-3 text-slate-400 shrink-0" />
-                          <span>{attendee.number}</span>
-                        </div>
                       </td>
 
                       {/* Institution */}
@@ -544,7 +531,7 @@ Present this digital or printed pass at the conference registration secretariat.
                 })
               ) : (
                 <tr>
-                  <td colSpan={13} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={12} className="px-6 py-12 text-center text-slate-500">
                     <Users className="size-8 mx-auto text-slate-400 mb-2 opacity-50" />
                     <p className="font-semibold text-slate-700 text-sm">No attendee records found</p>
                     <p className="text-xs text-slate-400 mt-1">
@@ -598,10 +585,6 @@ Present this digital or printed pass at the conference registration secretariat.
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400">Email Address</span>
                 <p className="font-mono text-slate-800 mt-0.5">{viewingAttendee.email}</p>
-              </div>
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400">Phone Number</span>
-                <p className="text-slate-800 mt-0.5">{viewingAttendee.number}</p>
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400">Institution</span>
