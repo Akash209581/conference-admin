@@ -21,7 +21,26 @@ export async function GET(_: Request, { params }: Context) {
     const [registrations, abstracts, messages, workflow] = await Promise.all([
       prisma.registration.findMany({
         where: { conferenceId: conference.id, deletedAt: null },
-        include: { registrationPackage: true },
+        include: {
+          registrationPackage: true,
+          payments: {
+            where: { deletedAt: null },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              provider: true,
+              status: true,
+              amountCents: true,
+              currency: true,
+              providerRef: true,
+              paypalOrderId: true,
+              paypalCaptureId: true,
+              paidAt: true,
+              createdAt: true,
+              lastReconciledAt: true,
+            },
+          },
+        },
         orderBy: { createdAt: "desc" },
       }),
       prisma.abstractSubmission.findMany({
@@ -93,6 +112,22 @@ export async function GET(_: Request, { params }: Context) {
           package: r.registrationPackage?.name,
           registrationStatus: r.status,
           referenceNumber:r.referenceNumber,country:r.countryName,category:r.category,participationRole:r.participationRole,abstractReference:r.abstractReference,currency:r.currency,registrationFeeCents:r.registrationFeeCents,totalAmountCents:r.totalAmountCents,quoteRequired:r.isQuoteRequired,partnerPackage:r.partnerPackage,representatives:r.representativesCount,interests:r.partnerInterests,accommodation:r.hasStay,checkIn:r.checkInDate,checkOut:r.checkOutDate,roomType:r.roomType,rooms:r.roomCount,guestsPerRoom:r.guestsPerRoom,bedPreference:r.bedPreference,accommodationNotes:r.accommodationNotes,accommodationFeeCents:r.accommodationFeeCents,invoiceRequested:r.needsInvoice,billingOrganization:r.billingOrg,billingAddress:r.billingAddress,taxId:r.taxId,purchaseOrder:r.poNumber,
+          payment: r.payments[0]
+            ? {
+                provider: r.payments[0].provider,
+                status: r.payments[0].status,
+                amountCents: r.payments[0].amountCents,
+                currency: r.payments[0].currency,
+                reference:
+                  r.payments[0].paypalCaptureId ||
+                  r.payments[0].providerRef ||
+                  r.payments[0].paypalOrderId ||
+                  null,
+                paidAt: r.payments[0].paidAt,
+                createdAt: r.payments[0].createdAt,
+                lastReconciledAt: r.payments[0].lastReconciledAt,
+              }
+            : null,
         },
       })),
       ...abstracts.map((r) => ({
@@ -194,6 +229,14 @@ export async function PATCH(request: Request, { params }: Context) {
     await prisma.$transaction(async (tx) => {
       if(kind==='publicAbstract'){const r=await tx.publicAbstractSubmission.updateMany({where:{id:recordId,conferenceId:conference.id},data:{status:maps[kind][status] as any}});if(r.count!==1)throw Error('Record not found');
       }else if (kind === "registration") {
+        if (status === "Confirmed") {
+          const payment = await tx.payment.findFirst({
+            where: { registrationId: recordId, deletedAt: null, status: "PAID" },
+            select: { id: true },
+          });
+          if (!payment)
+            throw Error("Registration confirmation requires a verified paid payment.");
+        }
         const r = await tx.registration.updateMany({
           where: { id: recordId, conferenceId: conference.id, deletedAt: null },
           data: { status: maps[kind][status] as any },
