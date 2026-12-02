@@ -15,16 +15,9 @@ export default async function RevenuePage({
 
   const conference = await prisma.conference.findFirst({
     where: { slug, deletedAt: null },
-    include: {
-      packages: {
-        where: { deletedAt: null },
-        include: {
-          registrations: {
-            where: { deletedAt: null },
-            include: { payments: true }
-          }
-        }
-      }
+    select: {
+      id: true,
+      name: true
     }
   });
 
@@ -50,20 +43,6 @@ export default async function RevenuePage({
   );
   const totalRevenueCents = paidPayments.reduce((acc, p) => acc + p.amountCents, 0);
   const pendingRevenueCents = pendingPayments.reduce((acc, p) => acc + p.amountCents, 0);
-
-  const packageStats = (conference?.packages || []).map((pkg) => {
-    const totalSold = pkg.registrations.filter((r) => r.status === "CONFIRMED").length;
-    const pkgRevenueCents = totalSold * pkg.priceCents;
-    return {
-      id: pkg.id,
-      name: pkg.name,
-      mode: pkg.attendanceMode,
-      priceCents: pkg.priceCents,
-      currency: pkg.currency,
-      totalSold,
-      pkgRevenueCents
-    };
-  });
 
   return (
     <div className="space-y-8">
@@ -105,29 +84,6 @@ export default async function RevenuePage({
           icon={CreditCard}
           variant="indigo"
         />
-      </div>
-
-      {/* Package Breakdown */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-4">
-        <h2 className="text-base font-bold text-slate-900">Revenue by Ticket Package</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {packageStats.map((pkg) => (
-            <div key={pkg.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900 text-sm truncate">{pkg.name}</span>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-medium">
-                  {pkg.mode}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between pt-1">
-                <span className="text-xl font-bold text-emerald-600">
-                  {formatCurrency(pkg.pkgRevenueCents, pkg.currency)}
-                </span>
-                <span className="text-xs text-slate-500 font-medium">{pkg.totalSold} Passes Sold</span>
-              </div>
-            </div>
-          ))}
-        </div>
       </div>
 
       {/* Payment Transactions Table */}
